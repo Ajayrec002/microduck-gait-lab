@@ -58,3 +58,17 @@ The saved policy succeeded on 40/40 tests across four held-out distances (0.22, 
 ## Experimental jump and backflip motion search
 
 Run `python aerial_task.py jump train` or `python aerial_task.py backflip train` in the same simulation environment as the walking benchmark. Replace `train` with `watch` to replay the saved candidate. The trainer searches joint targets and phase durations with the cross-entropy method. The current best attempts do not pass the stable landing test. Backward rotation is estimated from integrated body pitch rate during flight.
+
+### Parallel motion training on a laptop
+
+The default trainer launches four headless CPU simulations. Each run evaluates 768 motions, searching both near the saved motion and from a broad starting distribution. Starting forward speed varies during search. A new candidate can blend the pretrained balance policy into its landing. Final selection compares the previous saved motion and finalists on five common starting speeds, ranking by task passes and then mean score. Twelve additional start speeds are used for evaluation. The seed and outcome are included in the saved JSON.
+
+Use the existing Windows environment and run:
+
+```powershell
+.\.venv\Scripts\python aerial_task.py jump train --workers 4
+.\.venv\Scripts\python aerial_task.py backflip train --workers 4
+.\.venv\Scripts\python aerial_task.py jump watch
+```
+
+Choose two workers on a busy laptop. Each training command starts a new random search unless you supply `--seed`. The method learns motion parameters by simulation and reuses a fixed walking network for balance.

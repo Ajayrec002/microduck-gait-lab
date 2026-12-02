@@ -26,22 +26,35 @@ def leg_pose(hip, knee):
     return pose
 
 
-def rollout(r, task, params, viewer=None):
+def rollout(r, task, params, viewer=None, initial_speed=0.0):
     r.reset()
     r.park_ball()
+    r.data.qvel[0] = initial_speed
     dt = r.model.opt.timestep
     floor = r.model.geom("floor").id
     feet = {r.model.body(n).id for n in ("ankle_left", "ankle_right")}
     phases = [(duck.DEFAULT_POSE, .3)]
-    phases.extend((leg_pose(h, k), duration) for h, k, duration in params.reshape(3, 3))
-    phases.append((duck.DEFAULT_POSE, .8))
+    phases.extend((leg_pose(h, k), duration) for h, k, duration in params[:9].reshape(3, 3))
+    landing = leg_pose(*params[9:11]) if len(params) >= 11 else duck.DEFAULT_POSE
+    phases.append((landing, .8))
     rise = air = rotation = peak_air = peak_rotation = stable = 0.
     bad_contact = False
     for index, (pose, duration) in enumerate(phases):
-        for _ in range(round(duration / dt)):
+        for step in range(round(duration / dt)):
             if viewer and not viewer.is_running():
                 return None
-            r.data.ctrl[:14] = pose
+            if len(params) == 12 and index in (0, 4):
+                if step % duck.DECIMATION == 0:
+                    obs = np.concatenate((r.data.sensordata[r.gyro:r.gyro+3], r.proj_gravity(),
+                                          r.data.qpos[r.qadr] - duck.DEFAULT_POSE,
+                                          r.data.qvel[r.dadr], r.last_action, np.zeros(duck.CMD_SIZE)))
+                    action = r.sessions["walk"].run(None, {"obs": obs.astype(np.float32)[None, :]})[0][0]
+                    r.last_action = action
+                    balance = duck.DEFAULT_POSE + duck.ACTION_SCALE * action
+                    weight = 1.0 if index == 0 else params[11]
+                    r.data.ctrl[:14] = (1-weight)*pose + weight*balance
+            else:
+                r.data.ctrl[:14] = pose
             r.mj.mj_step(r.model, r.data)
             if index == 0:
                 start_z = r.data.qpos[2]
@@ -83,7 +96,11 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("task", choices=["jump", "backflip"])
     parser.add_argument("mode", choices=["train", "watch"])
+    parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--seed", type=int, default=None)
     args = parser.parse_args()
+    if args.workers < 1:
+        parser.error("--workers must be positive")
     path = Path(__file__).with_name(args.task + "-candidate.json")
     robot = duck.Microduck(render=False)
     if args.mode == "watch":
@@ -96,21 +113,8 @@ def main():
             while viewer.is_running():
                 rollout(robot, args.task, params, viewer)
         return
-    rng = np.random.default_rng(42)
-    mean, spread = (LOW+HIGH)/2, (HIGH-LOW)/2
-    best = None
-    for generation in range(GENERATIONS):
-        samples = np.clip(rng.normal(mean, spread, (POPULATION,len(mean))), LOW, HIGH)
-        results = [rollout(robot, args.task, params) for params in samples]
-        order = sorted(range(len(samples)), key=lambda i: results[i]["score"], reverse=True)
-        top = order[0]
-        if best is None or results[top]["score"] > best["score"]:
-            best = dict(**results[top], params=samples[top].tolist())
-        elite = samples[order[:6]]
-        mean, spread = elite.mean(axis=0), np.maximum(elite.std(axis=0), .04*(HIGH-LOW))
-        print(generation+1, best["score"], flush=True)
-    path.write_text(json.dumps(best, indent=2))
-    print(best)
+    from parallel_aerial import train
+    train(args.task, path, robot, args.workers, args.seed)
 
 
 if __name__ == "__main__":
