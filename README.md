@@ -54,3 +54,7 @@ Using the Windows Python environment above, run:
 The CPU trainer runs tabular Q-learning for 200 episodes on five forward distances, updating a table that selects walk or stop from the remaining distance. The published gait supplies joint commands. The reward favors progress and holding still near the goal, with penalties for excessive overshoot and falls. Training writes target-policy.json and runs paired evaluation trials in target-evaluation.csv.
 
 The saved policy succeeded on 40/40 tests across four held-out distances (0.22, 0.32, 0.42, 0.52 m), versus 0/40 for a continuously walking controller. Success requires forward position within 4 cm and absolute forward speed at most 0.05 m/s for 0.72 s. This measures forward distance on flat ground; sideways drift is outside the scoring rule. The comparison uses one training seed and small starting velocity perturbations.
+
+## Experimental jump and backflip motion search
+
+Run `python aerial_task.py jump train` or `python aerial_task.py backflip train` in the same simulation environment as the walking benchmark. Replace `train` with `watch` to replay the saved candidate. The trainer searches joint targets and phase durations with the cross-entropy method. The current best attempts do not pass the stable landing test. Backward rotation is estimated from integrated body pitch rate during flight.
