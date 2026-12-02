@@ -10,7 +10,7 @@ duck.SPACE = ("https://huggingface.co/spaces/pollen-robotics/microduck-simulator
               "resolve/efedf47f4d4ae52d17ad2e108a5b8795d41537a3/app/public")
 
 
-def trial(robot, friction, seed):
+def trial(robot, friction, seed, speed):
     robot.reset()
     robot.park_ball()
     floor = robot.model.geom("floor")
@@ -23,12 +23,12 @@ def trial(robot, friction, seed):
     errors = []
     for _ in range(500):
         x = float(robot.data.qpos[0])
-        robot.control_step("walk", [0.15, 0, 0])
-        errors.append(abs((robot.data.qpos[0] - x) * 50 - 0.15))
+        robot.control_step("walk", [speed, 0, 0])
+        errors.append(abs((robot.data.qpos[0] - x) * 50 - speed))
         if robot.recovery is not None:
             break
     distance = robot.data.qpos[0] - initial_x
-    return ["pretrained", "", seed, friction, 0.15, len(errors)/50,
+    return ["pretrained", "", seed, friction, speed, len(errors)/50,
             int(robot.recovery is not None), round(distance, 4),
             round(float(sum(errors)/len(errors)), 4)]
 
@@ -41,5 +41,7 @@ if __name__ == "__main__":
         writer.writerow("policy,train_seed,test_seed,friction,target_speed_mps,duration_s,fell,distance_m,mean_abs_speed_error_mps".split(","))
         for friction in (0.15, 0.5, 1.0):
             for seed in range(20):
-                writer.writerow(trial(robot, friction, seed))
+                for speed in (0.15, 0.30):
+                    writer.writerow(trial(robot, friction, seed, speed))
             print(f"Completed friction {friction}", flush=True)
+
