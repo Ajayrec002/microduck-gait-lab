@@ -41,3 +41,16 @@ The first run downloads Pollen Robotics models and policies. The experiment uses
 | 0.5 | 0.3 | 0 | 1.213 | 0.179 |
 | 1.0 | 0.15 | 0 | 0.008 | 0.149 |
 | 1.0 | 0.3 | 0 | 1.220 | 0.178 |
+
+## Train a forward-distance controller
+
+Using the Windows Python environment above, run:
+
+```powershell
+.\.venv\Scripts\python target_task.py train
+.\.venv\Scripts\python target_task.py watch --target 0.42
+```
+
+The CPU trainer runs tabular Q-learning for 200 episodes on five forward distances, updating a table that selects walk or stop from the remaining distance. The published gait supplies joint commands. The reward favors progress and holding still near the goal, with penalties for excessive overshoot and falls. Training writes target-policy.json and runs paired evaluation trials in target-evaluation.csv.
+
+The saved policy succeeded on 40/40 tests across four held-out distances (0.22, 0.32, 0.42, 0.52 m), versus 0/40 for a continuously walking controller. Success requires forward position within 4 cm and absolute forward speed at most 0.05 m/s for 0.72 s. This measures forward distance on flat ground; sideways drift is outside the scoring rule. The comparison uses one training seed and small starting velocity perturbations.
