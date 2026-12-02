@@ -13,3 +13,16 @@ Record the upstream commit, GPU, training seed, environment count and training s
 ## Credits and status
 
 Robot, simulator integration, PPO training task and any pretrained controller come from [Pollen Robotics](https://github.com/pollen-robotics/microduck_rl). This repository holds the experiment plan and trial records. Training and evaluation are pending.
+
+## Run the CPU baseline (Windows PowerShell, Python 3.11)
+
+From this folder:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python -m pip install numpy mujoco onnxruntime
+curl.exe -fLsS https://huggingface.co/spaces/ysharma/gr-workflow-microduck-school/raw/b18978c3246a20b4476f6d6ce1f4940c7e4675a1/duck.py -o duck.py
+.\.venv\Scripts\python evaluate.py
+```
+
+The first run downloads Pollen Robotics models and policies. The experiment uses the [MicroDuck School Python simulator adapter](https://huggingface.co/spaces/ysharma/gr-workflow-microduck-school). Each of the three floor settings gets the same 20 initial lateral velocity perturbations. A trial ends after ten seconds or on detected fall. Speed error is mean absolute world-forward speed error up to termination.
